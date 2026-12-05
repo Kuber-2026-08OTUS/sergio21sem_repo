@@ -1,0 +1,15 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: otus
+  namespace: argocd
+spec:
+  description: Домашние задания курса "Инфраструктурная платформа на основе Kubernetes"
+  sourceRepos:
+    - https://github.com/Kuber-2026-08OTUS/sergio21sem_repo.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

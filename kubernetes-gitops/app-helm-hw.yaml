@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: homework-helm
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: otus
+  source:
+    repoURL: https://github.com/Kuber-2026-08OTUS/sergio21sem_repo.git
+    targetRevision: main
+    path: kubernetes-templating/helm-hw
+    helm:
+      valueFiles:
+        - values.yaml
+      values: |
+        namespace: homework-helm
+        replicaCount: 2
+        redis:
+          enabled: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: homework-helm
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
