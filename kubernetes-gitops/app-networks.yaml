@@ -9,14 +9,9 @@ spec:
     repoURL: https://github.com/Kuber-2026-08OTUS/sergio21sem_repo.git
     targetRevision: main
     path: kubernetes-networks
-    directory:
-      include: '{*.yaml,*.yml}'
-      exclude: '{cd.kubeconfig,kubeconfig-cd-instruction.md,cd.kubeconfig.yaml}'
-      recurse: false
   destination:
     server: https://kubernetes.default.svc
     namespace: homework
   syncPolicy:
     syncOptions:
       - CreateNamespace=true
-      - PruneLast=true

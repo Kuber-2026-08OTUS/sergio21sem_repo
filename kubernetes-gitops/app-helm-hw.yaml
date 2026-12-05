@@ -3,8 +3,6 @@ kind: Application
 metadata:
   name: homework-helm
   namespace: argocd
-  finalizers:
-    - resources-finalizer.argocd.argoproj.io
 spec:
   project: otus
   source:
@@ -12,8 +10,6 @@ spec:
     targetRevision: main
     path: kubernetes-templating/helm-hw
     helm:
-      valueFiles:
-        - values.yaml
       values: |
         namespace: homework-helm
         replicaCount: 2
