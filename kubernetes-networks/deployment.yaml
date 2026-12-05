@@ -21,6 +21,12 @@ spec:
         app: busybox
     spec:
       serviceAccountName: monitoring
+      nodeSelector:
+        node-role.kubernetes.io/infra: ""
+      tolerations:
+        - key: node-role.kubernetes.io/infra
+          operator: Exists
+          effect: NoSchedule
       initContainers:
         - name: init-container
           image: busybox:1.37
