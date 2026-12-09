@@ -1,6 +1,6 @@
 replicas: 1
 
-adminPassword: <ADMIN_PASSWORD>
+adminPassword: example_admin_pass
 
 nodeSelector:
   node-role: infra

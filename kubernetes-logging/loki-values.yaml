@@ -16,13 +16,13 @@ loki:
   storage:
     type: s3
     bucketNames:
-      chunks: <BUCKET_NAME>
-      ruler: <BUCKET_NAME>
+      chunks: s3_logging
+      ruler: s3_logging
     s3:
       endpoint: https://storage.yandexcloud.net
       region: ru-central1
-      accessKeyId: <ACCESS_KEY_ID>
-      secretAccessKey: <SECRET_ACCESS_KEY>
+      accessKeyId: key
+      secretAccessKey: secret
       s3ForcePathStyle: true
   limits_config:
     allow_structured_metadata: true
