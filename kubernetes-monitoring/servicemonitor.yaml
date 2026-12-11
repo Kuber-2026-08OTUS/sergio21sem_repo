@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: nginx-metrics
+  namespace: nginx-monitoring
+  labels:
+    app: nginx-metrics
+spec:
+  selector:
+    matchLabels:
+      app: nginx-metrics
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
