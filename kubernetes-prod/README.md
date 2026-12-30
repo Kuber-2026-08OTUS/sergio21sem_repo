@@ -3,39 +3,25 @@
 Актуальная версия Kubernetes на момент выполнения — **1.38.0**, поэтому кластер разворачиваем на **1.37.4**
 (на один minor ниже) и затем обновляем до **1.38.0**.
 
-## 1. Создание ВМ в YC
+## 1. Создание ВМ в Selectel
 
-Создаём 4 ВМ (1 master + 3 worker), 2 vCPU / 8 GB RAM, Ubuntu 24.04. ВМ должна иметь доступ в интернет (NAT).
+Создаём 4 ВМ (1 master + 3 worker), 2 vCPU / 8 GB RAM, Ubuntu 26.04. ВМ должна иметь доступ в интернет (NAT).
 
-```bash
-# Задаём переменные
-YC_SUBNET_ID=<id-подсети>          # yc vpc subnet list
-YC_ZONE=ru-central1-a
-K8S_INSTALL_VERSION=1.37.4          # версия на одну ниже актуальной
-K8S_TARGET_VERSION=1.38.0            # последняя актуальная версия
-
-# Master
-yc compute instance create \
-  --name master --hostname master \
-  --zone ${YC_ZONE} \
-  --platform standard-v3 --cores 2 --memory 8G \
-  --create-boot-disk-image-family ubuntu-2404-lts --boot-disk-size 30G \
-  --network-interface subnet-id=${YC_SUBNET_ID},nat-ip-version=ipv4 \
-  --ssh-key ~/.ssh/id_ed25519.pub
-
-# Workers
-for i in 1 2 3; do
-  yc compute instance create \
-    --name worker-${i} --hostname worker-${i} \
-    --zone ${YC_ZONE} \
-    --platform standard-v3 --cores 2 --memory 8G \
-    --create-boot-disk-image-family ubuntu-2404-lts --boot-disk-size 30G \
-    --network-interface subnet-id=${YC_SUBNET_ID},nat-ip-version=ipv4 \
-    --ssh-key ~/.ssh/id_ed25519.pub
-done
+```
+➜  ~ source ~/Downloads/rc.sh
+Please enter your OpenStack Password: 
+➜  ~ openstack server list   
++--------------------------------------+-------------+--------+------------------------------------------+-------------------------+------------+
+| ID                                   | Name        | Status | Networks                                 | Image                   | Flavor     |
++--------------------------------------+-------------+--------+------------------------------------------+-------------------------+------------+
+| fea309b0-7171-4256-a8bd-c3b6cf36d1c0 | k8s-worker3 | ACTIVE | Cara-network=192.168.0.5, 213.148.1.112  | Ubuntu 26.04 LTS 64-bit | SL1.2-8192 |
+| 950068b1-e6af-480d-85bd-dd003f54f723 | k8s-master1 | ACTIVE | Cara-network=192.168.0.4                 | Ubuntu 26.04 LTS 64-bit | SL1.2-8192 |
+| 13f9b894-cb9d-438e-881c-58aa3dcb5095 | k8s-worker2 | ACTIVE | Cara-network=192.168.0.2, 213.148.11.226 | Ubuntu 26.04 LTS 64-bit | SL1.2-8192 |
+| 748586d5-fa4e-4350-be30-9195c7d9aeaa | k8s-worker1 | ACTIVE | Cara-network=192.168.0.3, 213.148.3.131  | Ubuntu 26.04 LTS 64-bit | SL1.2-8192 |
++--------------------------------------+-------------+--------+------------------------------------------+-------------------------+------------+
 ```
 
-## 2. Подготовка узлов (выполнить на **всех** ВМ)
+## 2. Подготовка узлов (выполняется на всех ВМ)
 
 ```bash
 # На каждом узле задаём версии
@@ -63,7 +49,7 @@ EOF
 sudo sysctl --system
 ```
 
-## 3. Установка containerd, kubeadm, kubelet, kubectl (на **всех** ВМ)
+## 3. Установка containerd, kubeadm, kubelet, kubectl (на всех ВМ)
 
 ```bash
 # containerd
@@ -112,13 +98,18 @@ kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/
 
 ```bash
 # Выполнить на каждой worker-ноде (команда из шага 4)
-sudo kubeadm join <IP-master>:6443 --token <token> --discovery-token-ca-cert-hash sha256:<hash>
+sudo kubeadm join 192.168.0.4:6443 --token rw62dh.uugqk48hsdm58bke --discovery-token-ca-cert-hash sha256:f375d3ee0a5348981839c50690d07ab5f87b81643eb5a1679b9cace3a59581c7
 ```
 
 ## 7. Проверка
 
 ```bash
-kubectl get nodes -o wide
+root@k8s-master1:~# kubectl get nodes -o wide
+NAME          STATUS     ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION             CONTAINER-RUNTIME
+k8s-master1   NotReady   control-plane   6m42s   v1.37.4   192.168.0.4   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker1   NotReady   <none>          74s     v1.37.4   192.168.0.3   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker2   NotReady   <none>          28s     v1.37.4   192.168.0.2   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker3   NotReady   <none>          16s     v1.37.4   192.168.0.5   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
 ```
 
 ## 8. Обновление master-ноды до 1.38.0
@@ -144,12 +135,32 @@ sudo systemctl restart kubelet
 kubectl uncordon master
 sudo apt-mark hold kubelet kubeadm kubectl
 ```
+# Результат
+```
+root@k8s-master1:~# kubectl get nodes -o wide
+NAME          STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION             CONTAINER-RUNTIME
+k8s-master1   Ready    control-plane   21m   v1.38.0   192.168.0.4   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker1   Ready    <none>          15m   v1.37.4   192.168.0.3   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker2   Ready    <none>          14m   v1.37.4   192.168.0.2   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker3   Ready    <none>          14m   v1.37.4   192.168.0.5   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+```
 
 ## 9. Обновление worker-нод (последовательно, по одной)
 
 ```bash
 # На master — выводим ноду из планирования
-kubectl drain worker-<N> --ignore-daemonsets
+root@k8s-master1:~# kubectl drain k8s-worker1 --ignore-daemonsets
+node/k8s-worker1 cordoned
+Warning: ignoring DaemonSet-managed Pods: kube-flannel/kube-flannel-ds-b85gb, kube-system/kube-proxy-pqzmt
+evicting pod kube-system/coredns-5bd47d7fd4-2xd5r
+pod/coredns-5bd47d7fd4-2xd5r evicted
+node/k8s-worker1 drained
+root@k8s-master1:~# kubectl get nodes -o wide
+NAME          STATUS                     ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION             CONTAINER-RUNTIME
+k8s-master1   Ready                      control-plane   22m   v1.38.0   192.168.0.4   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker1   Ready,SchedulingDisabled   <none>          17m   v1.37.4   192.168.0.3   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker2   Ready                      <none>          16m   v1.37.4   192.168.0.2   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker3   Ready                      <none>          16m   v1.37.4   192.168.0.5   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
 ```
 
 ```bash
@@ -164,12 +175,23 @@ sudo apt-mark hold kubelet kubeadm kubectl
 
 ```bash
 # На master — возвращаем ноду в планирование
-kubectl uncordon worker-<N>
+root@k8s-master1:~# kubectl uncordon k8s-worker1
+node/k8s-worker1 uncordoned
+root@k8s-master1:~# kubectl get nodes -o wide
+NAME          STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION             CONTAINER-RUNTIME
+k8s-master1   Ready    control-plane   24m   v1.38.0   192.168.0.4   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker1   Ready    <none>          18m   v1.38.0   192.168.0.3   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker2   Ready    <none>          18m   v1.37.4   192.168.0.2   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker3   Ready    <none>          17m   v1.37.4   192.168.0.5   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
 ```
 
 ## 10. Проверка после обновления
 
 ```bash
-kubectl get nodes -o wide
+root@k8s-master1:~# kubectl get nodes -o wide
+NAME          STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION             CONTAINER-RUNTIME
+k8s-master1   Ready    control-plane   26m   v1.38.0   192.168.0.4   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker1   Ready    <none>          21m   v1.38.0   192.168.0.3   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker2   Ready    <none>          20m   v1.38.0   192.168.0.2   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
+k8s-worker3   Ready    <none>          20m   v1.38.0   192.168.0.5   <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.2.2
 ```
-</content>
